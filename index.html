@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Офис Охраны: Krupa OS Crash Fix</title>
+    <style>
+        body {
+            background-color: #050000;
+            color: #00ffcc;
+            font-family: 'Courier New', monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            user-select: none;
+        }
+        #screen {
+            width: 700px;
+            height: 560px;
+            border: 3px dashed #ff0055;
+            background-color: #000;
+            position: relative;
+            padding: 15px;
+            box-sizing: border-box;
+            box-shadow: 0 0 30px rgba(255, 0, 85, 0.4);
+        }
+        #fake-close {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            color: #ff0055;
+            font-size: 20px;
+            cursor: pointer;
+            z-index: 1000;
+            font-weight: bold;
+        }
+        #fake-close:hover { color: #fff; text-shadow: 0 0 10px red; }
+
+        .hack-button-clone {
+            position: absolute;
+            background-color: #ff2222;
+            color: #000;
+            border: 2px solid #ff0000;
+            padding: 4px 8px;
+            font-family: monospace;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 11px;
+            box-shadow: 0 0 12px red;
+            z-index: 999;
+        }
+
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 16px;
+            margin-bottom: 10px;
+            border-bottom: 2px double #ff0055;
+            padding-bottom: 5px;
+        }
+        .power-low { color: #ff2222; text-shadow: 0 0 10px red; }
+        #view {
+            height: 380px;
+            border: 2px solid #ff0055;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            white-space: pre;
+            background-color: #020000;
+            line-height: 1.1;
+            overflow: hidden;
+            position: relative;
+        }
+        .controls {
+            position: absolute;
+            bottom: 15px;
+            left: 15px;
+            right: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        button {
+            background-color: #100005;
+            color: #00ffcc;
+            border: 1px solid #ff0055;
+            padding: 8px 12px;
+            font-family: monospace;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        button:hover { background-color: #200010; color: #fff; }
+        button.active { background-color: #ff0055; color: #fff; border-color: #ffffff; box-shadow: 0 0 15px red; }
+        #cam-map {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-top: 10px;
+            background: #100005;
+            padding: 8px;
+            border: 1px solid #ff0055;
+        }
+        .cam-btn { padding: 4px 6px; font-size: 11px; }
+
+        /* Весёлый BSOD Windows */
+        #bsod {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background-color: #0078d7;
+            color: white;
+            font-family: "Segoe UI", -apple-system, sans-serif;
+            padding: 8% 12%;
+            box-sizing: border-box;
+            z-index: 99999;
+            cursor: pointer;
+            white-space: normal;
+        }
+        #bsod-sad { font-size: 90px; font-weight: 300; margin-bottom: 20px; line-height: 1; font-family: monospace; }
+        #bsod-text { font-size: 22px; line-height: 1.4; max-width: 850px; font-weight: 300; margin-bottom: 30px; }
+        #bsod-info { font-size: 14px; line-height: 1.6; color: #e0eef9; }
+        
+        /* Визуальный мусор */
+        .visual-trash {
+            position: absolute;
+            font-family: monospace;
+            font-size: 14px;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 50;
+            text-shadow: 0 0 5px black;
+        }
+        .screen-line-glitch {
+            position: absolute; left: 0; width: 100%; height: 3px;
+            background-color: rgba(255, 0, 85, 0.4); pointer-events: none;
+            z-index: 60;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="screen">
+        <div id="fake-close">✖</div>
+        <div class="hud">
+            <div>ЭНЕРГИЯ: <span id="power">100</span>%</div>
+            <div id="hack-zone" style="width: 140px; height: 25px; position: relative;">
+                <button id="start-hack-btn" class="hack-button-clone" style="top:0; left:0;">[ ВЗЛОМАТЬ ПК ]</button>
+            </div>
+            <div>ВРЕМЯ: <span id="time">12</span> AM</div>
+        </div>
+
+        <div id="view">ПЕРЕДНЯЯ ДВЕРЬ ОТКРЫТА<br>Крупа уже здесь... Код перегружен! (☠_☠)</div>
+
+        <div class="controls">
+            <div>
+                <button id="door-btn">ЗАДВИНУТЬ ДВЕРЬ</button>
+                <button id="light-btn">ВСПЫШКА СВЕТА</button>
+            </div>
+            <button id="monitor-btn">ОТКРЫТЬ МОНИТОР</button>
+        </div>
+    </div>
+
+    <div id="bsod">
+        <div id="bsod-sad">(‾▽‾) /</div>
+        <div id="bsod-text">Ой-ёй! На вашем устройстве возникла критически весёлая перегрузка. Крупа сожрал ресурсы игры! Мы собрали логи о падении FPS, кликните по экрану для запуска восстановления...</div>
+        <div id="bsod-info">
+            <span id="bsod-pct">0%</span> компиляции лагов...<br><br>
+            <span style="font-size: 13px; color: #b4d3ee;">
+                Код сбоища: TOTAL_REBOOT_REQUIRED<br>
+                Причина: KRUPA_OVERFLOW_LAG
+            </span>
+        </div>
+    </div>
+
+<script>
+    let power = 100;
+    let time = 12; 
+    let doorOpen = true;
+    let lightOn = false;
+    let monitorOpen = false;
+    let currentCam = 1;
+    let isGameOver = false;
+    let monsterPos = 0; 
+    let isFakeGlitching = false;
+    let bsodLoaded = false;
+    let keysLocked = false;
+
+    const funnyPhrases = [
+        "(≧▽║) КУ-КУ!", "(☞ﾟ∀ﾟ)☞ ХА-ХА ПРОМАХ!", "( ͡° ͜ʖ ͡°) СМОТРЮ В ДУШУ", 
+        "┐(‘～`;)┌ ГДЕ МЫШКА?", "¯\\_(ツ)_/¯ МИНУС ПК", "＼(〇_ｏ)／ ЛАГАЕТ?",
+        "КРУПА_ВИРУС.ЕХЕ", "НЕДОСТАТОЧНО ПАМЯТИ", "0x00000DEAD", "STUCK_IN_LOOP",
+        "░█░▓░█░▓░█░", "☠ СИСТЕМА УПАЛА ☠", "LOL_ROFL_TRASH", "КУДА ТЫ ЖМЕШЬ?!",
+        "Твой комп теперь наш!", "Дверь закрыл? Сливай заряд!", "Крупа идёт обниматься!", "F5 = ТРУС!"
+    ];
+
+    const rooms = {
+        0: { name: "CAM 1 - ТАНЦПОЛ КРУПЫ", empty: ` ___________________________________________\n\n|  [СЦЕНА]             |||             [СЦЕНА]|\n|  Крупа ушёл гулять   |||      Где же он?     |\n|   ______             |||             ______ |\n|  | ПУСТО|       ___________        | ПУСТО||\n|__|______|______/           \\_______|______||\n|_________________|_________|_________________|`, monster: ` ___________________________________________\n\n|  [СЦЕНА]             |||             [СЦЕНА]|\n|    КРУПА ТАНЦУЕТ     |||      ХЕЙ-ХЕЙ!       |\n|       .-----------.  |||                    |\n|     |   (> ▽ <)   ||||           | ПУСТО| |\n|____ |       │       ||||___________|______| |\n|_______\\_ \\_____/ _/_/|_|____________________|` },
+        1: { name: "CAM 2 - ЗАЛ СТОЛОВ", empty: ` ___________________________________________\n\n| [ЗАЛ]              _____              [ЗАЛ] |\n|  Тихо, как на уроке ||||          Никого... |\n|  _______         | ПУСТО |         _______  |\n| | СТОЛ  |         \\_____/         | СТОЛ  | |\n|_|_______|_________________________|_______|_|`, monster: ` ___________________________________________\n\n| [ЗАЛ]              _____              [ЗАЛ] |\n|         .-------./ СЮРПРИЗ\\.-------.         |\n|  ______/  (●)         (●)  \\______  _______ |\n| | СТОЛ  |    /   ^ ▽ ^  \\    |      | СТОЛ  | |\n|_|_______|___|  \\______/    |______|_______|_|` },
+        2: { name: "CAM 3 - ТЕСНАЯ ВЕНТИЛЯЦИЯ", empty: ` ___________________________________________\n\n| [ВЕНТИЛЯЦИЯ]                   [РЕШЕТКА]    |\n|  | |         Только сквозняк...        | |  |\n|  | |___________________________________| |  |`, monster: ` ___________________________________________\n\n| [ВЕНТИЛЯЦИЯ]     Кто тут ползёт?       [РЕШЕТКА]|\n|  | |          |  (¬ ‿ ¬)  |            | |  |\n|  | |___________\\__═══___/________________|  |` },
+        3: { name: "CAM 4 - ТЕМНЫЙ УГОЛ", empty: ` ___________________________________________\n\n| [УГОЛ]        Прятаться тут скучно          |\n|       \\___________________________/       |`, monster: ` ___________________________________________\n\n| [УГОЛ]  └───|   (° 0 °)   |───┘  БУ!        |\n|       \\      \\   ╓───────╖   /      /       |` },
+        4: { name: "CAM 5 - ЗOНА ДЛЯ ОБНИМАШЕК", empty: ` ___________________________________________\n\n| [ДВЕРЬ]          Стучите, открыто!          |\n|  |_______________________________________|  |`, monster: ` ___________________________________________\n\n| [ВНИМАНИЕ]   [КРУПА ПРИШЕЛ В ГОСТИ! УРА!]   |\n|______________\\_\\_\\_\\_\\_\\_\\_/_/_/____________|` }
+    };
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    
+    function playTone(freq, dur, type="sine", volume = 0.04) {
+        try {
+            let osc = audioCtx.createOscillator();
+            let gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + dur);
+        } catch(e){}
+    }
+
+    const view = document.getElementById("view");
+    const powerDisplay = document.getElementById("power");
+    const timeDisplay = document.getElementById("time");
+    const doorBtn = document.getElementById("door-btn");
+    const lightBtn = document.getElementById("light-btn");
+    const monitorBtn = document.getElementById("monitor-btn");
+    const hackBtn = document.getElementById("start-hack-btn");
+
+    function setupHackButtonLogic(buttonElement) {
+        buttonElement.addEventListener("mouseover", () => {
+            if (!isGameOver) {
+                buttonElement.style.position = "fixed";
+                buttonElement.style.left = Math.random() * (window.innerWidth - 130) + "px";
+                buttonElement.style.top = Math.random() * (window.innerHeight - 40) + "px";
+                playTone(1400, 0.03, "sine", 0.05); 
+            }
+        });
+    }
+
+    setupHackButtonLogic(hackBtn);
+
+    // ИСПРАВЛЕННОЕ ДЕЛЕНИЕ: Кнопки плодятся только при клике БЛИЗКО к кнопке взлома (радиус 120px)
+    document.addEventListener("click", (e) => {
+        if (isGameOver) return;
+        
+        // Если попали строго по самой кнопке (что почти нереально), выходим
+        if (e.target.classList.contains("hack-button-clone")) return;
+
+        let clickX = e.clientX;
+        let clickY = e.clientY;
+        let nearButton = false;
+
+        // Ищем, был ли клик совершен близко к любой из кнопок
+        const buttons = document.querySelectorAll(".hack-button-clone");
+        buttons.forEach(btn => {
+            let rect = btn.getBoundingClientRect();
+            let btnX = rect.left + rect.width / 2;
+            let btnY = rect.top + rect.height / 2;
+            
+            // Считаем расстояние от клика до центра кнопки
+            let dist = Math.sqrt(Math.pow(clickX - btnX, 2) + Math.pow(clickY - btnY, 2));
+            if (dist < 120) { // Радиус 120 пикселей (миссклик при попытке поймать)
+                nearButton = true;
+            }
+        });
+
+        if (nearButton) {
+            playTone(2000, 0.05, "sawtooth", 0.25);
+            setTimeout(() => playTone(2300, 0.05, "sawtooth", 0.25), 60);
+
+            // Клонируем все текущие кнопки
+            buttons.forEach(btn => {
+                let clone = document.createElement("button");
+                clone.className = "hack-button-clone";
+                clone.innerText = "[ ВЗЛОМАТЬ ПК ]";
+                clone.style.position = "fixed";
+                clone.style.left = Math.random() * (window.innerWidth - 130) + "px";
+                clone.style.top = Math.random() * (window.innerHeight - 40) + "px";
+                setupHackButtonLogic(clone);
+                document.body.appendChild(clone);
+            });
+        }
+    });
+
+    // Срыв сенсора мыши (с 2 AM)
+    document.getElementById("screen").addEventListener("mousemove", (e) => {
+        if (!isGameOver && time !== 12 && time >= 2) {
+            if (Math.random() < 0.2) {
+                let jitterX = Math.random() * 50 - 25;
+                let jitterY = Math.random() * 50 - 25;
+                document.getElementById("screen").style.transform = `translate(${jitterX}px, ${jitterY}px)`;
+                setTimeout(() => { document.getElementById("screen").style.transform = "none"; }, 40);
+            }
+        }
+    });
+
+    // Залипание кнопок клавиатуры (с 3 AM)
+    window.addEventListener("keydown", (e) => {
+        if (isGameOver || time === 12 || time < 3) return;
+        if (keysLocked) { e.preventDefault(); return; }
+        if (Math.random() < 0.3) {
+            keysLocked = true;
+            playTone(250, 0.4, "sawtooth", 0.12); 
+            setTimeout(() => { keysLocked = false; }, 1600);
+        }
+    });
+
+    // МАКСИМАЛЬНЫЙ ЛАГ И ПОСТОЯННЫЙ МУСOР
+    setInterval(() => {
+        if (isGameOver) return;
+
+        if (Math.random() < 0.6) {
+            let line = document.createElement("div");
+            line.className = "screen-line-glitch";
+            line.style.top = Math.random() * 100 + "%";
+            view.appendChild(line);
+            view.style.transform = `translate(${Math.random() * 8 - 4}px, ${Math.random() * 4 - 2}px)`;
+            setTimeout(() => { line.remove(); view.style.transform = "none"; }, 80);
+        }
+
+        // Постоянный визуал мусора на экране
+        for (let k = 0; k < 3; k++) {
+            let trash = document.createElement("div");
+            trash.className = "visual-trash";
+            trash.innerText = funnyPhrases[Math.floor(Math.random() * funnyPhrases.length)];
+            trash.style.left = Math.random() * 80 + "%";
+            trash.style.top = Math.random() * 90 + "%";
+            trash.style.color = Math.random() > 0.5 ? "#00ffcc" : "#ff0055";
+            trash.style.fontSize = (10 + Math.floor(Math.random() * 8)) + "px";
+            view.appendChild(trash);
+            setTimeout(() => trash.remove(), 600);
+        }
+
+        // Троттлинг процессора для падения FPS
+        let heavyLoad = 1200000; 
+        for (let i = 0; i < heavyLoad; i++) { Math.getExactTime = Math.sin(i) * Math.cos(i); }
+
+    }, 80);
+
+    function updateOfficeView() {
+        if (isGameOver) return;
+
+        if (monitorOpen) {
+            if (isFakeGlitching) {
+                view.style.color = "#ff1155";
+                view.innerHTML = "\n\n\n[ ОШИБКА ВИДЕОПОТОКА: КРИТИЧЕСКИЙ ПЕРЕГРУЗ ПАМЯТИ ]\nKrupaOS перегружена лагами!";
+                return;
+            }
+
+            let isMonsterHere = (monsterPos === currentCam);
+            view.style.color = isMonsterHere ? "#ff1155" : "#00ffcc";
+            view.innerHTML = isMonsterHere ? rooms[currentCam].monster : rooms[currentCam].empty;
+            
+            view.innerHTML += `<div id="cam-map">
+                <button class="cam-btn" onclick="changeCam(0)">CAM 1</button>
+                <button class="cam-btn" onclick="changeCam(1)">CAM 2</button>
+                <button class="cam-btn" onclick="changeCam(2)">CAM 3</button>
+                <button class="cam-btn" onclick="changeCam(3)">CAM 4</button>
+                <button class="cam-btn" onclick="changeCam(4)">CAM 5</button>
+            </div>`;
+            return;
+        }
+
+        if (lightOn) {
+            if (monsterPos === 4) {
+                view.style.color = "#ff1111";
+                view.innerHTML = "\n\n\n(✿ ♡ ‿ ♡) КРУПА СТОИТ ЗА ДВЕРЬЮ И ЖДЕТ ОБНИМАШЕК! ⚠️";
+                playTone(100, 0.15, "sawtooth");
+            } else {
+                view.style.color = "#ffffff";
+                view.innerHTML = "\n\n\n[ СВЕТ ВКЛЮЧЕН ]\nВ коридоре никого нет.";
+            }
+        } else {
+            view.style.color = "#888888";
+            let doorText = doorOpen ? "ПЕРЕДНЯЯ ДВЕРЬ ОТКРЫТА" : "СТАЛЬНАЯ ДВЕРЬ ЗАБЛОКИРОВАНА";
+            view.innerHTML = `\n\n\n${doorText}\nВ темноте коридора ничего не видно.`;
+        }
+    }
+
+    doorBtn.addEventListener("click", () => {
+        if (isGameOver) return;
+        doorOpen = !doorOpen;
+        doorBtn.classList.toggle("active", !doorOpen);
+        doorBtn.innerText = doorOpen ? "ЗАДВИНУТЬ ДВЕРЬ" : "ОТКРЫТЬ ДВЕРЬ";
+        playTone(150, 0.2, "triangle");
+        updateOfficeView();
+    });
+
+    lightBtn.addEventListener("click", () => {
+        if (isGameOver) return;
+        lightOn = !lightOn;
+        lightBtn.classList.toggle("active", lightOn);
+        playTone(lightOn ? 450 : 300, 0.05);
+        updateOfficeView();
+    });
+
+    monitorBtn.addEventListener("click", () => {
+        if (isGameOver) return;
+        monitorOpen = !monitorOpen;
+        monitorBtn.classList.toggle("active", monitorOpen);
+        playTone(200, 0.08);
+        updateOfficeView();
+    });
+
+    function changeCam(camNum) {
+        currentCam = camNum;
+        if (Math.random() < 0.25) {
+            isFakeGlitching = true;
+            setTimeout(() => { isFakeGlitching = false; updateOfficeView(); }, 1500);
+        }
+        playTone(300, 0.04);
+        updateOfficeView();
+    }
+
+    setInterval(() => {
+        if (isGameOver) return;
+        let usage = 1;
+        if (!doorOpen) usage += 1; 
+        if (lightOn) usage += 1;
+        
+        power -= usage;
+        if (power <= 0) {
+            power = 0;
+            powerDisplay.innerText = power;
+            triggerPowerOut();
+        } else {
+            powerDisplay.innerText = power;
+            if (power < 15) powerDisplay.parentElement.classList.add("power-low");
+        }
+    }, 4500);
+
+    setInterval(() => {
+        if (isGameOver) return;
+        if (time === 12) time = 1;
+        else time++;
+        
+        if (time === 6) {
+            winGame();
+        } else {
+            timeDisplay.innerText = time;
+            playTone(500, 0.8); 
+        }
+    }, 35000);
+
+    setInterval(() => {
+        if (isGameOver || power <= 0) return;
+        if (Math.random() < 0.15 && monsterPos < 3) {
+            playTone(80, 0.6, "sawtooth"); 
+        }
+        if (monitorOpen && currentCam === monsterPos) return;
+
+        if (Math.random() < 0.5) {
+            if (monsterPos < 4) {
+                if (monsterPos === 1) {
+                    monsterPos = Math.random() > 0.5 ? 2 : 3; 
+                } else {
+                    monsterPos++;
+                }
+                playTone(50, 0.2, "sawtooth"); 
+            } else if (monsterPos === 4) {
+                if (doorOpen) {
+                    monsterPos = 5;
+                    triggerBSODCrash();
+                } else {
+                    monsterPos = 0; 
+                    playTone(120, 0.4, "triangle");
+                }
+            }
+        }
+        updateOfficeView();
+    }, 4000); 
+
+    function triggerPowerOut() {
+        isGameOver = true;
+        doorOpen = true; lightOn = false; monitorOpen = false;
+        view.style.color = "#cc0000";
+        view.innerHTML = "\n\n\n[ РЕЗЕРВНОЕ ПИТАНИЕ ИССЯКЛО. СИСТЕМА ПЕРЕЗАГРУЖАЕТСЯ ]";
+        document.querySelector(".controls").style.display = "none";
+        setTimeout(triggerBSODCrash, 3500);
+    }
+
+    function triggerBSODCrash() {
+        isGameOver = true;
+        document.querySelectorAll(".hack-button-clone").forEach(btn => btn.remove());
+
+        let sfxInterval = setInterval(() => {
+            if (bsodLoaded) { clearInterval(sfxInterval); return; }
+            playTone(1300, 0.1, "sawtooth", 0.4);
+            setTimeout(() => playTone(800, 0.1, "sawtooth", 0.4), 100);
+        }, 220);
+
+        document.getElementById("screen").style.display = "none";
+        const bsodElement = document.getElementById("bsod");
+        bsodElement.style.display = "block";
+        
+        let percent = 0;
+        const pctElement = document.getElementById("bsod-pct");
+        
+        const interval = setInterval(() => {
+            if (percent < 100) {
+                if (percent === 23 || percent === 68) {
+                    if (Math.random() < 0.8) return; 
+                }
+                percent += Math.floor(Math.random() * 4) + 1;
+                if (percent > 100) percent = 100;
+                pctElement.innerText = percent + "%";
+            } else {
+                clearInterval(interval);
+                setTimeout(startFakeTerminal, 500);
+            }
+        }, 250);
+    }
+
+    function startFakeTerminal() {
+        document.getElementById("bsod").style.display = "none";
+        document.body.innerHTML = "<div id='term' style='background:#000; color:#0f0; font-family:monospace; padding:30px; height:100vh; width:100vw; box-sizing:border-box; overflow:hidden; text-align:left; font-size:14px; line-height:1.4;'></div>";
+        const term = document.getElementById('term');
+        
+        const logs = [
+            "[SYSTEM] Предупреждение защиты Windows преодолено...",
+            "[INFO] Инициализация протокола копирования сессии браузера...",
+            "[WARN] Чтение локальной базы данных сохраненных паролей...",
+            "[ALERT] Файлы ядра System32 успешно перезаписаны модулем 'Krupa.exe'...",
+            "[SYSTEM] Блокировка аппаратной кнопки выключения электропитания ПК...",
+            "Копирование безумного хаоса на твой монитор: 100% [ОТЛИЧНО]",
+            " ",
+            "===========================================================",
+            "  ТРОЛЛИНГ! Ты официально перегружен монстром по имени КРУПА! :)",
+            "  Пранк окончен! Сделай ОДИН КЛИК для запуска восстановления!",
+            "==========================================================="
+        ];
+        
+        let line = 0;
+        const logInterval = setInterval(() => {
+            if (line < logs.length) {
+                term.innerHTML += logs[line] + "<br>";
+                line++;
+                playTone(2800, 0.04, "sawtooth", 0.3);
+            } else {
+                clearInterval(logInterval);
+                bsodLoaded = true; 
+            }
+        }, 450);
+    }
+
+    // ОБХОД БЛOКИРOВЩИКА БРАУЗЕРА: Открытие цепочкой через тайм-аут
+    let spawnCount = 0;
+    const maxWindows = 150;
+
+    function openSingleWindow() {
+        if (spawnCount < maxWindows) {
+            let w = Math.floor(Math.random() * (window.screen.width - 250));
+            let h = Math.floor(Math.random() * (window.screen.height - 250));
+            
+            // Открываем ровно одно окно
+            window.open("about:blank", "_blank", `width=240,height=240,left=${w},top=${h}`);
+            spawnCount++;
+
+            // Каждые 5 окон меняем частоту мерзкого звука
+            if (spawnCount % 5 === 0) {
+                let crazyPitch = 1500 + Math.floor(Math.random() * 1500);
+                playTone(crazyPitch, 0.08, "sawtooth", 0.3);
+            }
+
+            // Идем на следующий шаг цепочки через минимальную задержку (15 миллисекунд).
+            // Браузер видит это как продолжение клика пользователя и НЕ блокирует!
+            setTimeout(openSingleWindow, 15);
+        } else {
+            playTone(450, 0.6, "sine", 0.3);
+            alert("ПРАНК ОКОНЧЕН! Крупа полностью забил твой рабочий стол :) Закрой лишние окна!");
+        }
+    }
+
+    // Клик по терминалу запускает цепочку
+    document.body.addEventListener("click", () => {
+        if (bsodLoaded) {
+            bsodLoaded = false; 
+            openSingleWindow(); // Старт обхода защиты
+        }
+    });
+
+    function winGame() {
+        isGameOver = true;
+        document.querySelectorAll(".hack-button-clone").forEach(btn => btn.remove());
+        view.style.color = "#00ffcc";
+        view.innerHTML = `\n\n\n        ★ ★ ★ 06:00 AM ★ ★ ★\n\n       КАК ТЫ ВЫЖИЛ В ЭТОМ ЛАГАЮЩЕМ АДУ?! ТЫ ГЕНИЙ!`;
+        document.querySelector(".controls").style.display = "none";
+        playTone(600, 0.5, "sine", 0.25);
+    }
+
+    updateOfficeView();
+</script>
+</body>
+</html>
